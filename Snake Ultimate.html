@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<style>
+body{
+margin:0;
+background:black;
+overflow:hidden;
+display:flex;
+flex-direction:column;
+align-items:center;
+font-family:Arial;
+color:white;
+}
+
+h2{
+color:#00ff66;
+margin:10px;
+}
+
+#score{
+font-size:28px;
+margin-bottom:10px;
+}
+
+canvas{
+width:95vw;
+height:80vh;
+background:#111;
+border-radius:25px;
+border:3px solid #00ff66;
+box-shadow:0 0 30px #00ff66;
+}
+
+#restartBox{
+display:none;
+position:absolute;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%);
+background:#222;
+padding:20px;
+border-radius:20px;
+border:2px solid #00ff66;
+font-size:24px;
+text-align:center;
+}
+
+button{
+padding:10px 20px;
+font-size:20px;
+margin-top:15px;
+background:#00aa44;
+color:white;
+border:none;
+border-radius:10px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>🐍 Snake Ultimate</h2>
+
+<div id="score">Score:0</div>
+
+<canvas id="game"></canvas>
+
+<div id="restartBox">
+💀 Hit Wall!<br><br>
+<button onclick="resetGame()">
+Restart
+</button>
+</div>
+
+<script>
+
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+canvas.width=420;
+canvas.height=700;
+
+const foods=[
+"🍌","🍅","🥕","🍎","🥭",
+"🍇","🌽","🍒","🍍","🥬",
+"🥔","🍓","🥝","🍊","🍐",
+"🍉","🥑","🥥","🍄","🍋"
+];
+
+let snake=[];
+let score=0;
+let snakeSize=10;
+let speed=1.5;
+
+let dirX=1;
+let dirY=0;
+
+let food={};
+let currentFood="🍎";
+
+let gameOver=false;
+
+let audioCtx;
+
+
+// SOUND
+
+function eatSound(){
+
+if(!audioCtx){
+
+audioCtx=
+new(
+window.AudioContext||
+window.webkitAudioContext
+)();
+
+}
+
+let osc=
+audioCtx.createOscillator();
+
+let gain=
+audioCtx.createGain();
+
+osc.connect(gain);
+
+gain.connect(audioCtx.destination);
+
+osc.frequency.value=800;
+
+gain.gain.value=.08;
+
+osc.start();
+
+osc.frequency.exponentialRampToValueAtTime(
+1200,
+audioCtx.currentTime+.1
+);
+
+gain.gain.exponentialRampToValueAtTime(
+0.001,
+audioCtx.currentTime+.1
+);
+
+osc.stop(
+audioCtx.currentTime+.1
+);
+
+}
+
+
+
+function newFood(){
+
+food={
+
+x:Math.random()*330+40,
+
+y:Math.random()*580+40
+
+};
+
+currentFood=
+foods[
+Math.floor(
+Math.random()*foods.length
+)
+];
+
+}
+
+
+
+function resetGame(){
+
+snake=[
+{x:150,y:300},
+{x:130,y:300},
+{x:110,y:300},
+{x:90,y:300}
+];
+
+score=0;
+
+snakeSize=10;
+
+dirX=1;
+dirY=0;
+
+gameOver=false;
+
+document.getElementById(
+"score"
+).innerHTML=
+"Score:0";
+
+document.getElementById(
+"restartBox"
+).style.display="none";
+
+newFood();
+
+}
+
+resetGame();
+
+
+
+function update(){
+
+if(gameOver)return;
+
+
+let head={
+
+x:
+snake[0].x+
+dirX*speed,
+
+y:
+snake[0].y+
+dirY*speed
+
+};
+
+
+// WALL ONLY
+
+if(
+head.x<snakeSize||
+head.x>420-snakeSize||
+head.y<snakeSize||
+head.y>700-snakeSize
+){
+
+gameOver=true;
+
+document.getElementById(
+"restartBox"
+).style.display="block";
+
+return;
+
+}
+
+
+// SELF COLLISION
+
+for(
+let i=12;
+i<snake.length;
+i++
+){
+
+let d=Math.hypot(
+head.x-snake[i].x,
+head.y-snake[i].y
+);
+
+if(
+d<
+snakeSize*.6
+){
+
+gameOver=true;
+
+document.getElementById(
+"restartBox"
+).style.display="block";
+
+return;
+
+}
+
+}
+
+
+
+snake.unshift(head);
+
+
+// FOOD
+
+let d=
+Math.hypot(
+head.x-food.x,
+head.y-food.y
+);
+
+if(
+d<
+snakeSize+18
+){
+
+score++;
+
+document.getElementById(
+"score"
+).innerHTML=
+"Score:"+score;
+
+
+// grow
+
+snakeSize+=0.5;
+
+snake.push({
+
+x:
+snake[
+snake.length-1
+].x,
+
+y:
+snake[
+snake.length-1
+].y
+
+});
+
+eatSound();
+
+newFood();
+
+}
+else{
+
+snake.pop();
+
+}
+
+}
+
+
+
+function draw(){
+
+ctx.clearRect(
+0,0,420,700
+);
+
+
+ctx.font="35px Arial";
+
+ctx.fillText(
+currentFood,
+food.x,
+food.y
+);
+
+
+// BODY
+
+for(
+let i=
+snake.length-1;
+i>=0;
+i--
+){
+
+let p=snake[i];
+
+let size=
+snakeSize-(i*.15);
+
+if(size<4)
+size=4;
+
+ctx.beginPath();
+
+ctx.fillStyle=
+i==0?
+"#00ff66":
+"#00aa44";
+
+ctx.arc(
+p.x,
+p.y,
+size,
+0,
+Math.PI*2
+);
+
+ctx.fill();
+
+}
+
+
+// eyes
+
+let h=snake[0];
+
+ctx.fillStyle="white";
+
+ctx.beginPath();
+
+ctx.arc(
+h.x-5,
+h.y-4,
+2,
+0,
+Math.PI*2
+);
+
+ctx.arc(
+h.x+5,
+h.y-4,
+2,
+0,
+Math.PI*2
+);
+
+ctx.fill();
+
+}
+
+
+
+function loop(){
+
+update();
+
+draw();
+
+requestAnimationFrame(
+loop
+);
+
+}
+
+loop();
+
+
+
+// KEEP YOUR TOUCH SYSTEM
+
+let sx=0;
+let sy=0;
+
+
+canvas.addEventListener(
+"touchstart",
+e=>{
+
+sx=
+e.touches[0].clientX;
+
+sy=
+e.touches[0].clientY;
+
+}
+);
+
+
+canvas.addEventListener(
+"touchend",
+e=>{
+
+let ex=
+e.changedTouches[0].clientX;
+
+let ey=
+e.changedTouches[0].clientY;
+
+let dx=
+ex-sx;
+
+let dy=
+ey-sy;
+
+
+if(
+Math.abs(dx)>
+Math.abs(dy)
+){
+
+if(dx>0){
+
+dirX=1;
+dirY=0;
+
+}
+else{
+
+dirX=-1;
+dirY=0;
+
+}
+
+}
+else{
+
+if(dy>0){
+
+dirX=0;
+dirY=1;
+
+}
+else{
+
+dirX=0;
+dirY=-1;
+
+}
+
+}
+
+});
+
+</script>
+</body>
+</html>
